@@ -40,6 +40,20 @@
 .top{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .top button{min-height:40px;font-size:15px}
 footer{margin-top:28px;text-align:center}
+.star{background:linear-gradient(135deg,#ffd23f,#ff8c1a);color:#3a1a00;font-size:20px;min-height:56px;box-shadow:0 6px 0 #b85c00;border-radius:18px}
+.star:active{transform:translateY(4px);box-shadow:0 2px 0 #b85c00}
+#starLink{margin-top:16px;width:100%}
+#challenge{display:none}
+#challenge h2{font-size:clamp(28px,7vw,38px);margin:4px 0 6px}
+#chGo{width:min(200px,56vw);height:min(200px,56vw);border-radius:50%;margin:16px auto 0;display:grid;place-items:center;font-size:26px;line-height:1.1}
+#chGo.on{background:var(--ink);color:var(--card);box-shadow:none}
+#chTurn{font-size:24px;font-weight:800;color:var(--acc);min-height:1.4em;margin:14px 0 0}
+#stars{font-size:44px;letter-spacing:6px;min-height:1.2em;margin:8px 0}
+#stars .off{opacity:.25;filter:grayscale(1)}
+#chResult{font-size:20px;font-weight:700;min-height:1.4em;margin:0 0 10px}
+#best{color:var(--soft);font-size:15px;margin:6px 0 0}
+.boom{position:fixed;font-size:34px;pointer-events:none;animation:boom 1.6s ease-out forwards;z-index:9}
+@keyframes boom{from{transform:translate(0,0) scale(.6);opacity:1}to{transform:translate(var(--dx),var(--dy)) scale(1.2);opacity:0}}
 footer a{color:var(--soft);font-size:14px}
 </style>
 </head>
@@ -76,17 +90,37 @@ footer a{color:var(--soft);font-size:14px}
 <button class="okb" id="got">Skip ahead ✓</button>
 </div>
 <p id="note"></p>
+<button class="star" id="starLink" hidden>⭐ Superstar Challenge</button>
 <label id="strict">How close it must sound
 <select id="strictSel"><option value="0">Easy</option><option value="1" selected>Normal</option><option value="2">Strict</option></select></label>
 </div>
 <div id="finish">
 <h2 id="finTitle"></h2>
 <ul id="summary"></ul>
+<button class="star" id="starGo" style="width:100%;margin-bottom:12px">⭐ Try the Superstar Challenge!<br><small>Say the whole shloka all by yourself</small></button>
 <div class="row">
 <button class="pri" id="whole">Play whole shloka</button>
 <button class="alt" id="restart">Start over</button>
 </div>
 <div class="row" style="margin-top:10px"><button class="okb" id="nextV" hidden>Next shloka →</button></div>
+</div>
+<div id="challenge">
+<h2>⭐ Superstar Challenge ⭐</h2>
+<p class="muted" id="chHelp"></p>
+<button class="star" id="chGo">I'm ready!</button>
+<p id="chTurn" aria-live="polite"></p>
+<div class="meter" id="chLvl"><i style="background:var(--ok)"></i></div>
+<div id="stars" aria-live="polite"></div>
+<p id="chResult"></p>
+<div class="row">
+<button class="alt" id="chHear">Hear the whole shloka</button>
+<button class="alt" id="chCmp" hidden>Hear his try</button>
+</div>
+<div class="row" style="margin-top:10px">
+<button class="okb" id="chPractice" hidden>Practice that pada</button>
+<button class="alt" id="chBack">Back to padas</button>
+</div>
+<p id="best"></p>
 </div>
 </div>
 </section>
@@ -134,11 +168,11 @@ window.addEventListener('hashchange',route);
 $('back').onclick=()=>{location.hash=BK.id+'/'+SC.id};
 
 function openVerse(b,s,v){
-  BK=b;SC=s;V=real(v);N=V.padas;st.i=0;st.tries=Array(N).fill(0);refF.length=0;lastTry=null;$('cmp').hidden=true;
+  BK=b;SC=s;V=real(v);N=V.padas;chTry=null;st.i=0;st.tries=Array(N).fill(0);refF.length=0;lastTry=null;$('cmp').hidden=true;
   $('pick').style.display='none';$('lesson').style.display='block';
   $('title').textContent=fullName(b,s,v);const L=links(b,s,v);$('also').textContent=L.length?'Same shloka as '+L.join(', '):'';
   $('sub').textContent='Tap Start once. The page plays each pada, listens to him repeat it, and moves on when it sounds right.';
-  $('finTitle').textContent=`All ${N} padas done`;
+  $('finTitle').textContent=`All ${N} padas done`;$('challenge').style.display='none';$('starGo').hidden=N<2;
   draw();
 }
 const url=n=>V.audio[n];
@@ -148,15 +182,18 @@ function stop(){if(audio){audio.pause();audio=null}}
 function playUrl(u){stop();if(!u)return Promise.resolve(false);const a=audio=new Audio(u);return a.play().then(()=>new Promise(r=>{a.onended=()=>{lastDur=a.duration;r(true)};a.onpause=()=>{if(!a.ended)r(false)}})).catch(()=>false)}
 function drawDots(){$('dots').innerHTML=Array.from({length:N},(_,n)=>`<button class="dot ${n===st.i?'cur':n<st.i?'done':''}" data-n="${n}" aria-label="Go to pada ${n+1}">${n+1}</button>`).join('')}
 function draw(){
-  const done=st.i>=N;$('run').style.display=done?'none':'';$('finish').style.display=done?'block':'none';
+  const done=st.i>=N;$('run').style.display=done?'none':'';$('finish').style.display=done?'block':'none';$('challenge').style.display='none';
+  if(done&&N>1)setMastered(V);
   if(done){$('summary').innerHTML=st.tries.map((t,n)=>`<li>Pada ${n+1}: ${t} ${t===1?'attempt':'attempts'}</li>`).join('');
     const vs=SC.verses,k=vs.findIndex(x=>real(x)===V),nx=vs.slice(k+1).find(ready);$('nextV').hidden=!nx;if(nx)$('nextV').dataset.h=BK.id+'/'+SC.id+'/'+nx.id;return}
+  $('starLink').hidden=!(N>1&&mastered(V));
   drawDots();$('label').textContent=`Pada ${st.i+1} of ${N}`;$('words').textContent=(V.words&&V.words[st.i])||'';
   $('tries').textContent=`Attempts: ${st.tries[st.i]}`;
   $('note').textContent=micMsg?'🎤 '+micMsg:'Tap Start. The page listens after each pada and moves on when it sounds right.';
 }
 function bar(sec){const b=$('bar'),i=b.firstElementChild;i.style.transition='none';i.style.width='0';if(!sec){b.style.visibility='hidden';return}b.style.visibility='visible';i.offsetWidth;i.style.transition=`width ${sec}s linear`;i.style.width='100%'}
-const refF=[],LV=[{rel:1.0,abs:2.5},{rel:0.95,abs:2.35},{rel:0.88,abs:2.2}];
+// thresholds per level (Easy, Normal, Strict); tuned with voice warping on child-like versions of the recordings
+const refF=[],LV=[{rel:0.92,abs:2.0,ratio:0.45},{rel:0.85,abs:1.9,ratio:0.5},{rel:0.7,abs:1.5,ratio:0.6}];
 let micMsg='',actx=null,mic=null,micNode=null,onBlock=null,running=false,lastTry=null,silentRuns=0,pauseTimer=null;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function setTurn(t){$('turn').textContent=t}
@@ -179,23 +216,23 @@ async function refFeat(n){
   if(refF[n])return refF[n];
   const buf=await (await fetch(url(n))).arrayBuffer();
   const ab=await new Promise((ok,no)=>actx.decodeAudioData(buf,ok,no));
-  return refF[n]=Cmp.features(ab.getChannelData(0),ab.sampleRate);
+  return refF[n]=Object.assign(Cmp.features(ab.getChannelData(0),ab.sampleRate),{len:ab.duration});
 }
-function listen(tok,refDur){
+function listen(tok,refDur,whole){
   return new Promise(res=>{
     const sr=actx.sampleRate,bs=1024/sr,pre=[],got=[];let noise=[],th=0,started=false,run=0,quiet=0,spoke=0,t=0;
-    const finish=v=>{onBlock=null;lvl(null);bar(0);res(v)};
-    bar(refDur*1.5+8);
+    forceEnd=false;const finish=v=>{onBlock=null;forceEnd=false;lvl(null);chLvl(null);bar(0);res(v)};
+    bar(whole?0:refDur*1.5+8);
     onBlock=x=>{
       if(tok!==runTok)return finish(null);
-      let e=0;for(const v of x)e+=v*v;const rms=Math.sqrt(e/x.length);t+=bs;lvl(rms);
+      let e=0;for(const v of x)e+=v*v;const rms=Math.sqrt(e/x.length);t+=bs;(whole?chLvl:lvl)(rms);
       if(t<0.3){noise.push(rms);return}
       if(!th){noise.sort((a,b)=>a-b);th=Math.max((noise[noise.length>>1]||0)*4,0.012)}
       if(!started){pre.push(x);if(pre.length>15)pre.shift();run=rms>th?run+1:0;
-        if(run>=3){started=true;got.push(...pre)}else if(t>refDur*1.5+8)finish(null);return}
+        if(run>=3){started=true;got.push(...pre)}else if(t>(whole?12:refDur*1.5+8))finish(null);return}
       got.push(x);spoke+=bs;quiet=rms>th*0.7?0:quiet+bs;
-      const hang=spoke<refDur*0.5?1.8:1.1;
-      if(quiet>=hang||spoke>refDur*2.5+2){const out=new Float32Array(got.length*1024);got.forEach((b,i)=>out.set(b,i*1024));finish(out)}
+      const hang=whole?(spoke<refDur*0.95?3.0:2.0):(spoke<refDur*0.5?1.8:1.1);
+      if(forceEnd||quiet>=hang||spoke>(whole?refDur*2+4:refDur*2.5+2)){const out=new Float32Array(got.length*1024);got.forEach((b,i)=>out.set(b,i*1024));finish(out)}
     };
   });
 }
@@ -204,11 +241,11 @@ function wav(x,sr){const b=new ArrayBuffer(44+x.length*2),v=new DataView(b),w=(o
   for(let i=0;i<x.length;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,x[i]))*32767,true);return new Blob([b],{type:'audio/wav'})}
 function chime(ok){if(!actx)return;const t=actx.currentTime;(ok?[660,880]:[330]).forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;g.gain.setValueAtTime(0.0001,t+i*0.14);g.gain.exponentialRampToValueAtTime(0.25,t+i*0.14+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+i*0.14+0.3);o.connect(g);g.connect(actx.destination);o.start(t+i*0.14);o.stop(t+i*0.14+0.32)})}
 async function judge(n,x){
-  const att=Cmp.features(x,actx.sampleRate),L=LV[+$('strictSel').value];
-  const d=[];for(let k=0;k<N;k++){try{d[k]=Cmp.compare(await refFeat(k),att)}catch(e){d[k]=null}}
-  const me=d[n];if(!me||!att.f.length)return false;
-  const others=d.filter((v,k)=>v&&k!==n).map(v=>v.dist),rel=others.length?me.dist/Math.min(...others):0;
-  return me.ratio>=0.45&&me.dist<=L.abs&&rel<=L.rel;
+  const L=LV[+$('strictSel').value],refs=[];
+  try{for(let k=0;k<N;k++)refs.push(await refFeat(k))}catch(e){return false}
+  const b=Cmp.bestPada(refs,x,actx.sampleRate);const me=b.d[n];if(!me||!b.att.f.length)return false;
+  const others=b.d.filter((v,k)=>k!==n).map(v=>v.dist),rel=others.length?me.dist/Math.min(...others):0;
+  return me.ratio>=L.ratio&&me.dist<=L.abs&&rel<=L.rel;
 }
 async function lesson(){
   cancel();const tok=runTok;setRun(true);$('cmp').hidden=true;
@@ -242,6 +279,57 @@ $('dots').onclick=e=>{const b=e.target.closest('[data-n]');if(!b)return;e.stopPr
 $('restart').onclick=()=>{cancel();setRun(false);st.i=0;st.tries=Array(N).fill(0);$('cmp').hidden=true;draw()};
 $('cmp').onclick=async()=>{if(!lastTry)return;const was=running;cancel();setRun(false);const tok=runTok;setTurn('Recording…');if(!await playUrl(url(lastTry.n))||tok!==runTok)return;await sleep(500);if(tok!==runTok)return;setTurn('His try…');await playUrl(lastTry.url);if(tok===runTok)setTurn(was?'Tap Start to continue':'')};
 $('whole').onclick=async()=>{cancel();const tok=runTok;for(let n=0;n<N;n++){const ok=await playUrl(url(n));if(!ok||tok!==runTok)break;await sleep(400)}};
+
+/* ---------- Superstar Challenge ---------- */
+const vkey=v=>v.audio.join('|');
+const store=()=>{try{return JSON.parse(localStorage.getItem('sh-progress')||'{}')}catch(e){return {}}};
+const save=o=>{try{localStorage.setItem('sh-progress',JSON.stringify(o))}catch(e){}};
+const mastered=v=>!!(store()[vkey(v)]||{}).padas;
+function setMastered(v){const o=store(),k=vkey(v);o[k]=Object.assign(o[k]||{},{padas:true});save(o)}
+function chLvl(v){const l=$('chLvl');if(v==null){l.style.visibility='hidden';return}l.style.visibility='visible';l.firstElementChild.style.width=Math.min(100,v*900)+'%'}
+let chTry=null,chWeak=-1,forceEnd=false,chListening=false;
+function stars(res){$('stars').innerHTML=Array.from({length:N},(_,k)=>`<span class="${res&&res[k]?'':'off'}">⭐</span>`).join('')}
+function bestLine(){const b=(store()[vkey(V)]||{}).best;$('best').textContent=b!=null?`Best so far: ${b} of ${N} stars${b===N?' 🌟 Superstar!':''}`:''}
+function openChallenge(){
+  cancel();setRun(false);$('run').style.display='none';$('finish').style.display='none';$('challenge').style.display='block';
+  $('chHelp').textContent=`Say all ${N} padas, one after another, all by yourself. I'll listen and give a star for each pada. Tap Done when you finish.`;
+  $('chTurn').textContent='';$('chResult').textContent='';$('chPractice').hidden=true;$('chCmp').hidden=!chTry;stars(null);bestLine();setCh(false);
+}
+function setCh(on,label){$('chGo').classList.toggle('on',on);$('chGo').textContent=on?(label||'Stop'):"I'm ready!"}
+function boom(){const e=['⭐','🌟','✨','🎉','🪔'];for(let i=0;i<24;i++){const s=document.createElement('span');s.className='boom';s.textContent=e[i%e.length];
+  s.style.left=(innerWidth/2)+'px';s.style.top=(innerHeight/2)+'px';s.style.setProperty('--dx',(Math.random()*2-1)*innerWidth*0.45+'px');s.style.setProperty('--dy',(Math.random()*2-1)*innerHeight*0.45+'px');
+  document.body.appendChild(s);setTimeout(()=>s.remove(),1700)}}
+function fanfare(){if(!actx)return;const t=actx.currentTime;[523,659,784,1047].forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0.0001,t+i*0.13);g.gain.exponentialRampToValueAtTime(0.25,t+i*0.13+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+i*0.13+(i===3?0.7:0.25));o.connect(g);g.connect(actx.destination);o.start(t+i*0.13);o.stop(t+i*0.13+0.75)})}
+async function challenge(){
+  cancel();const tok=runTok;setCh(true);$('chResult').textContent='';$('chPractice').hidden=true;stars(null);
+  const hasMic=await ensureAudio();if(tok!==runTok)return;
+  if(!hasMic){$('chTurn').textContent='';$('chResult').textContent='🎤 '+micMsg;setCh(false);return}
+  $('chTurn').textContent='Getting ready…';
+  let refs;try{refs=[];for(let k=0;k<N;k++)refs.push(await refFeat(k))}catch(e){$('chResult').textContent="Couldn't load the recordings.";setCh(false);return}
+  if(tok!==runTok)return;
+  for(const c of ['3','2','1']){$('chTurn').textContent=c;chime(true);await sleep(800);if(tok!==runTok)return}
+  $('chTurn').textContent='Go! Say the whole shloka 🎤';setCh(true,'Done ✓');chListening=true;
+  const total=refs.reduce((a,r)=>a+r.len,0);
+  const x=await listen(tok,total,true);chListening=false;if(tok!==runTok)return;setCh(false);
+  if(!x){$('chTurn').textContent="I didn't hear anything. Tap I'm ready! to try again.";return}
+  $('chTurn').textContent='Counting your stars…';
+  if(chTry)URL.revokeObjectURL(chTry);chTry=URL.createObjectURL(wav(x,actx.sampleRate));$('chCmp').hidden=false;
+  await sleep(50);
+  const L=LV[+$('strictSel').value];
+  const w=Cmp.bestWhole(refs,x,actx.sampleRate);if(tok!==runTok)return;
+  const res=w.pieces.map(p=>p.ratio>=L.ratio&&p.dist<=L.abs&&p.rel<=L.rel);
+  const n=res.filter(Boolean).length;$('chTurn').textContent='';
+  const o=store(),k=vkey(V);o[k]=Object.assign(o[k]||{},{best:Math.max(n,(o[k]||{}).best||0)});save(o);
+  stars(res);bestLine();
+  if(n===N){fanfare();boom();$('chResult').textContent='🌟 SUPERSTAR! You said the whole shloka! 🌟';chWeak=-1}
+  else{chime(false);chWeak=res.indexOf(false);$('chResult').textContent=`${n} of ${N} stars! Great try. Pada ${chWeak+1} needs a little more practice.`;$('chPractice').hidden=false;$('chPractice').textContent=`Practice pada ${chWeak+1}`}
+}
+$('chGo').onclick=()=>{if($('chGo').classList.contains('on')){if(chListening){forceEnd=true;return}cancel();setCh(false);$('chTurn').textContent='';return}challenge()};
+$('starGo').onclick=openChallenge;$('starLink').onclick=openChallenge;
+$('chBack').onclick=()=>{cancel();setCh(false);st.i=0;draw()};
+$('chPractice').onclick=()=>{cancel();setCh(false);st.i=Math.max(0,chWeak);draw()};
+$('chHear').onclick=async()=>{cancel();setCh(false);const tok=runTok;for(let n=0;n<N;n++){const ok=await playUrl(url(n));if(!ok||tok!==runTok)break;await sleep(400)}};
+$('chCmp').onclick=()=>{cancel();setCh(false);if(chTry)playUrl(chTry)};
 
 fetch('library/catalog.json',{cache:'no-cache'}).then(r=>r.json()).then(c=>{CAT=c;route()}).catch(()=>{$('pickNote').textContent="Couldn't load the shloka list."});
 }
