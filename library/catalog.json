@@ -8,6 +8,29 @@
       "verseLabel": "Shloka",
       "sections": [
         {
+          "id": "6",
+          "name": "6",
+          "verses": [
+            {
+              "id": "35",
+              "name": "35",
+              "padas": 4,
+              "words": [
+                "",
+                "",
+                "",
+                ""
+              ],
+              "audio": [
+                "library/bhagavad-gita/6/35/pada1.mp3",
+                "library/bhagavad-gita/6/35/pada2.mp3",
+                "library/bhagavad-gita/6/35/pada3.mp3",
+                "library/bhagavad-gita/6/35/pada4.mp3"
+              ]
+            }
+          ]
+        },
+        {
           "id": "17",
           "name": "17",
           "verses": [
@@ -15,7 +38,12 @@
               "id": "20",
               "name": "20",
               "padas": 4,
-              "words": ["", "", "", ""],
+              "words": [
+                "",
+                "",
+                "",
+                ""
+              ],
               "audio": [
                 "library/bhagavad-gita/17/20/pada1.mp3",
                 "library/bhagavad-gita/17/20/pada2.mp3",
