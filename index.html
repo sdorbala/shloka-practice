@@ -83,7 +83,7 @@ footer a{color:var(--soft);font-size:14px}
 <p id="turn" aria-live="polite"></p>
 <div class="meter" id="bar"><i></i></div>
 <div class="meter" id="lvl"><i></i></div>
-<button id="cmp" hidden>Compare: recording, then his</button>
+<button id="cmp" hidden>Compare: recording, then yours</button>
 <p id="tries">Attempts: 0</p>
 <div class="row manual">
 <button class="alt" id="again">Play again</button>
@@ -114,7 +114,7 @@ footer a{color:var(--soft);font-size:14px}
 <p id="chResult"></p>
 <div class="row">
 <button class="alt" id="chHear">Hear the whole shloka</button>
-<button class="alt" id="chCmp" hidden>Hear his try</button>
+<button class="alt" id="chCmp" hidden>Hear your try</button>
 </div>
 <div class="row" style="margin-top:10px">
 <button class="okb" id="chPractice" hidden>Practice that pada</button>
@@ -171,7 +171,7 @@ function openVerse(b,s,v){
   BK=b;SC=s;V=real(v);N=V.padas;chTry=null;st.i=0;st.tries=Array(N).fill(0);refF.length=0;lastTry=null;$('cmp').hidden=true;
   $('pick').style.display='none';$('lesson').style.display='block';
   $('title').textContent=fullName(b,s,v);const L=links(b,s,v);$('also').textContent=L.length?'Same shloka as '+L.join(', '):'';
-  $('sub').textContent='Tap Start once. The page plays each pada, listens to him repeat it, and moves on when it sounds right.';
+  $('sub').textContent='Tap Start once. The page plays each pada, listens to you repeat it, and moves on when it sounds right.';
   $('finTitle').textContent=`All ${N} padas done`;$('challenge').style.display='none';$('starGo').hidden=N<2;
   draw();
 }
@@ -255,12 +255,12 @@ async function lesson(){
     const n=st.i;
     setTurn('Listen…');const ok=await playUrl(url(n));if(tok!==runTok)return;if(!ok){setTurn("Couldn't play this pada.");break}
     const dur=isFinite(lastDur)?lastDur:5;
-    if(!hasMic){setTurn('Your turn, repeat!');bar(dur*1.4+1.5);await sleep((dur*1.4+1.5)*1000);if(tok!==runTok)return;bar(0);setTurn('No mic: tap Skip ahead if he got it, or Play again.');break}
+    if(!hasMic){setTurn('Your turn, repeat!');bar(dur*1.4+1.5);await sleep((dur*1.4+1.5)*1000);if(tok!==runTok)return;bar(0);setTurn('No mic: tap Skip ahead if you got it, or Play again.');break}
     await sleep(250);if(tok!==runTok)return;
     setTurn('Your turn, repeat!');
     const x=await listen(tok,dur);if(tok!==runTok)return;
-    if(!x){silentRuns++;if(silentRuns>=2){setTurn("I didn't hear him. Tap Start when he's ready.");silentRuns=0;break}
-      setTurn("I didn't hear him. Once more…");await sleep(900);continue}
+    if(!x){silentRuns++;if(silentRuns>=2){setTurn("I didn't hear anything. Tap Start when you're ready.");silentRuns=0;break}
+      setTurn("I didn't hear anything. Once more…");await sleep(900);continue}
     silentRuns=0;setTurn('Checking…');
     if(lastTry)URL.revokeObjectURL(lastTry.url);lastTry={n,url:URL.createObjectURL(wav(x,actx.sampleRate))};$('cmp').hidden=false;
     const good=await judge(n,x);if(tok!==runTok)return;
@@ -277,7 +277,7 @@ $('again').onclick=()=>lesson();
 $('got').onclick=()=>{const was=running;cancel();setRun(false);if(st.i<N){st.tries[st.i]=Math.max(st.tries[st.i],1);st.i++}$('cmp').hidden=true;draw();if(was&&st.i<N)setTimeout(lesson,500)};
 $('dots').onclick=e=>{const b=e.target.closest('[data-n]');if(!b)return;e.stopPropagation();cancel();setRun(false);st.i=+b.dataset.n;$('cmp').hidden=true;draw()};
 $('restart').onclick=()=>{cancel();setRun(false);st.i=0;st.tries=Array(N).fill(0);$('cmp').hidden=true;draw()};
-$('cmp').onclick=async()=>{if(!lastTry)return;const was=running;cancel();setRun(false);const tok=runTok;setTurn('Recording…');if(!await playUrl(url(lastTry.n))||tok!==runTok)return;await sleep(500);if(tok!==runTok)return;setTurn('His try…');await playUrl(lastTry.url);if(tok===runTok)setTurn(was?'Tap Start to continue':'')};
+$('cmp').onclick=async()=>{if(!lastTry)return;const was=running;cancel();setRun(false);const tok=runTok;setTurn('Recording…');if(!await playUrl(url(lastTry.n))||tok!==runTok)return;await sleep(500);if(tok!==runTok)return;setTurn('Your try…');await playUrl(lastTry.url);if(tok===runTok)setTurn(was?'Tap Start to continue':'')};
 $('whole').onclick=async()=>{cancel();const tok=runTok;for(let n=0;n<N;n++){const ok=await playUrl(url(n));if(!ok||tok!==runTok)break;await sleep(400)}};
 
 /* ---------- Superstar Challenge ---------- */
