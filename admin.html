@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shloka library admin</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+label.f{display:block;font-size:15px;color:var(--soft);margin:10px 0 4px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.items{display:flex;flex-direction:column;gap:8px;margin:8px 0 12px}
+.item{display:flex;gap:8px;align-items:center;background:var(--bg);border-radius:14px;padding:6px 6px 6px 14px}
+.item>span{flex:1;font-weight:700}
+.item button{min-height:40px;padding:0 12px;font-size:15px}
+.add{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.add>*{flex:1 1 140px}
+.add button{flex:0 0 auto}
+.pada{border:2px solid var(--soft);border-radius:16px;padding:12px;margin:10px 0}
+.pada h3{margin:0 0 6px;font-size:18px}
+.pada .st{font-size:14px;color:var(--soft);margin:4px 0 8px}
+.pada .st.new{color:var(--acc);font-weight:700}
+.pada .st.ok{color:var(--ok);font-weight:700}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btns button,.btns label{min-height:44px;font-size:15px;padding:0 14px}
+.btns label{display:inline-flex;align-items:center;border:2px dashed var(--ink);border-radius:14px;font-weight:700;cursor:pointer}
+.btns input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.rec{background:var(--acc);color:#fff}
+.rec.on{background:var(--ink);color:var(--card)}
+#saveBar{position:sticky;bottom:0;background:var(--ink);color:var(--card);border-radius:18px;padding:12px 14px;margin-top:16px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#saveBar button{background:var(--acc);color:#fff}
+#msg{font-size:15px}
+details summary{cursor:pointer;font-weight:700}
+.danger{background:transparent;border:2px solid var(--acc);color:var(--acc)}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Shloka library</h1>
+<p>Add books, sections and shlokas, and record each pada. Changes go live on the kids' page after you tap Save.</p>
+</header>
+
+<section class="card" id="conn">
+<details id="connBox">
+<summary id="connSum">GitHub connection</summary>
+<p class="muted">Saving writes the recordings and the list into your GitHub repository. You need a GitHub token that can only write to this one repository:
+<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">create a fine-grained token</a>, choose <b>Only select repositories</b> and pick this repository, then under Repository permissions set <b>Contents</b> to <b>Read and write</b>. Paste it below. It stays only in this browser on this device.</p>
+<div class="two">
+<div><label class="f" for="repo">Repository (owner/name)</label><input id="repo" autocomplete="off"></div>
+<div><label class="f" for="branch">Branch</label><input id="branch" autocomplete="off"></div>
+</div>
+<label class="f" for="token">Token</label><input id="token" type="password" autocomplete="off" placeholder="github_pat_…">
+<div class="btns" style="margin-top:10px"><button class="pri" id="connect">Connect and load</button><button class="alt" id="forget">Forget token</button></div>
+</details>
+</section>
+
+<section class="card" id="editor">
+<nav class="crumbs" id="crumbs"></nav>
+<div id="pane"></div>
+</section>
+
+<div id="saveBar"><span id="msg">No changes yet.</span><button id="save" disabled>Save to site</button></div>
+<p style="text-align:center;margin-top:20px"><a href="./" style="color:var(--soft)">← Kids' page</a></p>
+</main>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const secName=(b,s)=>/^\d/.test(s.name)?`${b.sectionLabel} ${s.name}`:`${s.name} ${b.sectionLabel}`;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let CAT={version:1,books:[]},catSha=null,connected=false,dirty=false;
+const pending=new Map(); // path -> Blob
+const previews=new Map(); // path -> objectURL
+const nav={b:null,s:null,v:null};
+
+/* ---------- settings ---------- */
+function defRepo(){const h=location.hostname.match(/^([^.]+)\.github\.io$/);const seg=location.pathname.split('/').filter(Boolean)[0];return h&&seg?`${h[1]}/${seg}`:'sdorbala/shloka-practice'}
+$('repo').value=localStorage.getItem('sh-repo')||defRepo();
+$('branch').value=localStorage.getItem('sh-branch')||'main';
+$('token').value=localStorage.getItem('sh-token')||'';
+const cfg=()=>({repo:$('repo').value.trim(),branch:$('branch').value.trim()||'main',token:$('token').value.trim()});
+$('forget').onclick=()=>{localStorage.removeItem('sh-token');$('token').value='';connected=false;status()};
+
+async function gh(path,opt={}){
+  const c=cfg();const r=await fetch(`https://api.github.com/repos/${c.repo}/contents/${path}${opt.method?'':'?ref='+encodeURIComponent(c.branch)}`,{
+    method:opt.method||'GET',headers:{Authorization:`Bearer ${c.token}`,Accept:'application/vnd.github+json'},body:opt.body?JSON.stringify(opt.body):undefined,cache:'no-store'});
+  if(r.status===404&&!opt.method)return null;
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(`${r.status} ${j.message||''}`.trim());
+  return j;
+}
+const b64utf8=s=>btoa(unescape(encodeURIComponent(s)));
+const unb64utf8=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g,'')),c=>c.charCodeAt(0)));
+const blob64=b=>new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(String(f.result).split(',')[1]);f.onerror=no;f.readAsDataURL(b)});
+
+$('connect').onclick=async()=>{
+  const c=cfg();if(!c.token){msg('Paste a token first.');return}
+  if(dirty&&!confirm('Reloading from GitHub drops your unsaved changes. Continue?'))return;
+  msg('Connecting…');
+  try{const f=await gh('library/catalog.json');
+    if(f){CAT=JSON.parse(unb64utf8(f.content));catSha=f.sha}else{catSha=null}
+    localStorage.setItem('sh-repo',c.repo);localStorage.setItem('sh-branch',c.branch);localStorage.setItem('sh-token',c.token);
+    connected=true;pending.clear();dirty=false;$('connBox').open=false;render();msg('Connected. Make your changes, then tap Save.');
+  }catch(e){connected=false;msg('Could not connect: '+e.message+'. Check the repository name, branch and token.')}
+  status();
+};
+function status(){$('connSum').textContent=connected?`GitHub connection: connected to ${cfg().repo} (${cfg().branch})`:'GitHub connection: not connected (tap to set up)';$('save').disabled=!(connected&&dirty)}
+function msg(t){$('msg').textContent=t}
+function touch(){dirty=true;status();msg(`Unsaved changes${pending.size?` (${pending.size} recording${pending.size>1?'s':''})`:''}.`)}
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+
+/* ---------- helpers ---------- */
+const slug=(s,list)=>{let b=String(s).toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g,'').trim().replace(/[\s_]+/g,'-').replace(/-+/g,'-').slice(0,40);if(!b)b='x'+Date.now().toString(36);let id=b,k=2;while(list.some(x=>x.id===id))id=`${b}-${k++}`;return id};
+const B=()=>CAT.books.find(x=>x.id===nav.b),S=()=>B()&&B().sections.find(x=>x.id===nav.s),Vv=()=>S()&&S().verses.find(x=>x.id===nav.v);
+function go(b=null,s=null,v=null){nav.b=b;nav.s=s;nav.v=v;render()}
+function item(label,openAttr,extra=''){return `<div class="item"><span>${esc(label)}</span>${extra}<button class="alt" ${openAttr}>Open</button></div>`}
+
+/* ---------- render ---------- */
+function render(){
+  const b=B(),s=S(),v=Vv();
+  if(nav.b&&!b)return go();if(nav.s&&!s)return go(nav.b);if(nav.v&&!v)return go(nav.b,nav.s);
+  const cr=[['Books','data-go=""']];if(b)cr.push([b.name,`data-go="${esc(b.id)}"`]);if(s)cr.push([`${secName(b,s)}`,`data-go="${esc(b.id)}|${esc(s.id)}"`]);if(v)cr.push([`${b.verseLabel} ${v.name}`,'']);
+  $('crumbs').innerHTML=cr.map(([t,a])=>a?`<button ${a}>${esc(t)}</button>`:`<span><b>${esc(t)}</b></span>`).join('<span>›</span>');
+  const P=$('pane');
+  if(!b){
+    P.innerHTML=`<h2>Books</h2><div class="items">${CAT.books.map(x=>item(x.name,`data-go="${esc(x.id)}"`)).join('')||'<p class="muted">No books yet.</p>'}</div>
+    <h2>Add a book</h2>
+    <div class="add"><div><label class="f" for="nb">Name</label><input id="nb" placeholder="Bhagavad Gita"></div>
+    <div><label class="f" for="nbS">Sections are called</label><input id="nbS" list="secNames" value="Chapter"></div>
+    <div><label class="f" for="nbV">Verses are called</label><input id="nbV" value="Shloka"></div>
+    <button class="pri" id="addB">Add book</button></div>
+    <datalist id="secNames"><option value="Chapter"><option value="Kanda"><option value="Parva"><option value="Adhyaya"><option value="Sarga"></datalist>`;
+    $('addB').onclick=()=>{const n=$('nb').value.trim();if(!n)return;const id=slug(n,CAT.books);CAT.books.push({id,name:n,sectionLabel:$('nbS').value.trim()||'Chapter',verseLabel:$('nbV').value.trim()||'Shloka',sections:[]});touch();go(id)};
+  }else if(!s){
+    P.innerHTML=`<h2>${esc(b.name)}</h2>
+    <div class="two"><div><label class="f" for="eb">Book name</label><input id="eb" value="${esc(b.name)}"></div>
+    <div><label class="f" for="ebS">Sections are called</label><input id="ebS" list="secNames2" value="${esc(b.sectionLabel)}"></div></div>
+    <label class="f" for="ebV">Verses are called</label><input id="ebV" value="${esc(b.verseLabel)}">
+    <datalist id="secNames2"><option value="Chapter"><option value="Kanda"><option value="Parva"><option value="Adhyaya"><option value="Sarga"></datalist>
+    <h2 style="margin-top:16px">${esc(b.sectionLabel)}s</h2>
+    <div class="items">${b.sections.map(x=>item(`${secName(b,x)}`,`data-go="${esc(b.id)}|${esc(x.id)}"`)).join('')||'<p class="muted">None yet.</p>'}</div>
+    <div class="add"><div><label class="f" for="ns">New ${esc(b.sectionLabel.toLowerCase())} (number or name)</label><input id="ns" placeholder="${b.sections.length+1}"></div><button class="pri" id="addS">Add</button></div>
+    <p style="margin-top:20px"><button class="danger" id="delB">Remove this book</button></p>`;
+    for(const [id,k] of [['eb','name'],['ebS','sectionLabel'],['ebV','verseLabel']])$(id).onchange=e=>{const t=e.target.value.trim();if(t){b[k]=t;touch();render()}};
+    $('addS').onclick=()=>{const n=$('ns').value.trim()||String(b.sections.length+1);const id=slug(n,b.sections);b.sections.push({id,name:n,verses:[]});touch();go(b.id,id)};
+    $('delB').onclick=()=>{if(confirm(`Remove "${b.name}" and everything in it from the list? (Recordings stay in the repository.)`)){CAT.books=CAT.books.filter(x=>x!==b);touch();go()}};
+  }else if(!v){
+    P.innerHTML=`<h2>${esc(b.name)} · ${esc(b.sectionLabel)} ${esc(s.name)}</h2>
+    <label class="f" for="es">${esc(b.sectionLabel)} number or name</label><input id="es" value="${esc(s.name)}">
+    <h2 style="margin-top:16px">${esc(b.verseLabel)}s</h2>
+    <div class="items">${s.verses.map(x=>{const have=(x.audio||[]).slice(0,x.padas).filter(Boolean).length;return item(`${b.verseLabel} ${x.name}${x.title?' · '+x.title:''}`,`data-go="${esc(b.id)}|${esc(s.id)}|${esc(x.id)}"`,`<small class="muted">${x.sameAs?'linked':have+'/'+x.padas+' padas'}</small>`)}).join('')||'<p class="muted">None yet.</p>'}</div>
+    <div class="add"><div><label class="f" for="nv">New ${esc(b.verseLabel.toLowerCase())} number</label><input id="nv" placeholder="${s.verses.length+1}"></div>
+    <div><label class="f" for="nvP">Padas</label><input id="nvP" type="number" min="1" max="12" value="4"></div><button class="pri" id="addV">Add</button></div>
+    <p style="margin-top:20px"><button class="danger" id="delS">Remove this ${esc(b.sectionLabel.toLowerCase())}</button></p>`;
+    $('es').onchange=e=>{const t=e.target.value.trim();if(t){s.name=t;touch();render()}};
+    $('addV').onclick=()=>{const n=$('nv').value.trim()||String(s.verses.length+1);const p=Math.max(1,Math.min(12,parseInt($('nvP').value)||4));const id=slug(n,s.verses);s.verses.push({id,name:n,padas:p,words:Array(p).fill(''),audio:Array(p).fill('')});touch();go(b.id,s.id,id)};
+    $('delS').onclick=()=>{if(confirm(`Remove ${secName(b,s)} and its shlokas from the list?`)){b.sections=b.sections.filter(x=>x!==s);touch();go(b.id)}};
+  }else{
+    const me=`${b.id}/${s.id}/${v.id}`,opts=[];
+    for(const B2 of CAT.books)for(const S2 of B2.sections)for(const X of S2.verses){const id=`${B2.id}/${S2.id}/${X.id}`;if(id!==me&&!X.sameAs)opts.push([id,`${B2.name} · ${secName(B2,S2)} · ${B2.verseLabel} ${X.name}`])}
+    P.innerHTML=`<h2>${esc(b.name)} · ${esc(b.sectionLabel)} ${esc(s.name)} · ${esc(b.verseLabel)} ${esc(v.name)}</h2>
+    <div class="two"><div><label class="f" for="ev">${esc(b.verseLabel)} number</label><input id="ev" value="${esc(v.name)}"></div>
+    <div><label class="f" for="evL">Same shloka as</label><select id="evL"><option value="">Nothing, it has its own recordings</option>${opts.map(([id,t])=>`<option value="${esc(id)}"${v.sameAs===id?' selected':''}>${esc(t)}</option>`).join('')}</select></div></div>
+    ${v.sameAs?`<p class="muted">This entry plays the recordings of the shloka chosen above. Change the recordings there.</p>`:`<label class="f" for="evP">Number of padas</label><input id="evP" type="number" min="1" max="12" value="${v.padas}">`}
+    <label class="f" for="evT">Title (optional)</label><input id="evT" value="${esc(v.title||'')}" placeholder="e.g. first words of the shloka">
+    ${v.sameAs?'':'<div id="padas"></div>'}
+    ${v.sameAs?'':'<p class="muted">Record in a quiet room, one pada per recording, with a short silence at the start and end.</p>'}
+    <p style="margin-top:16px"><button class="danger" id="delV">Remove this ${esc(b.verseLabel.toLowerCase())}</button></p>`;
+    $('ev').onchange=e=>{const t=e.target.value.trim();if(t){v.name=t;touch();render()}};
+    $('evT').onchange=e=>{v.title=e.target.value.trim();touch()};
+    $('evL').onchange=e=>{const t=e.target.value;if(t){v.sameAs=t}else{delete v.sameAs;v.padas=v.padas||4;v.audio=v.audio||[];v.words=v.words||[]}touch();render()};
+    $('delV').onclick=()=>{if(confirm(`Remove ${b.verseLabel} ${v.name} from the list?`)){s.verses=s.verses.filter(x=>x!==v);touch();go(b.id,s.id)}};
+    if(v.sameAs)return;
+    v.audio=v.audio||[];v.words=v.words||[];
+    $('evP').onchange=e=>{const p=Math.max(1,Math.min(12,parseInt(e.target.value)||4));v.padas=p;touch();drawPadas()};
+    drawPadas();
+  }
+}
+function drawPadas(){
+  const b=B(),s=S(),v=Vv();
+  $('padas').innerHTML=Array.from({length:v.padas},(_,n)=>{const p=v.audio[n],isNew=p&&pending.has(p);
+    return `<div class="pada"><h3>Pada ${n+1}</h3>
+    <p class="st ${isNew?'new':p?'ok':''}">${isNew?'New recording, not saved yet':p?'✓ Recorded':'No recording yet'}</p>
+    <div class="btns"><button class="rec" data-rec="${n}">● Record</button>
+    <label>Choose file<input type="file" accept="audio/*" data-file="${n}"></label>
+    ${p?`<button class="alt" data-play="${n}">▶ Listen</button>`:''}</div>
+    <label class="f" for="w${n}">Words (optional)</label><input id="w${n}" data-w="${n}" value="${esc(v.words[n]||'')}"></div>`}).join('');
+}
+
+/* ---------- audio in ---------- */
+const extFor=t=>/webm/.test(t)?'webm':/ogg/.test(t)?'ogg':/mp4|m4a|aac/.test(t)?'m4a':/mpeg|mp3/.test(t)?'mp3':/wav/.test(t)?'wav':'webm';
+function setAudio(n,blob,ext){
+  const b=B(),s=S(),v=Vv();const path=`library/${b.id}/${s.id}/${v.id}/pada${n+1}-${Date.now().toString(36)}.${ext}`;
+  const old=v.audio[n];if(old&&pending.has(old)){pending.delete(old);URL.revokeObjectURL(previews.get(old));previews.delete(old)}
+  pending.set(path,blob);previews.set(path,URL.createObjectURL(blob));v.audio[n]=path;touch();drawPadas();
+}
+let rec=null,recN=-1,stream=null,player=null;
+async function toggleRec(n,btn){
+  if(rec){const r=rec;rec=null;r.stop();return}
+  try{stream=stream||await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){alert('Microphone not available: '+(e.name||e));return}
+  const chunks=[];const r=new MediaRecorder(stream);rec=r;recN=n;
+  r.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  r.onstop=()=>{const t=r.mimeType||'audio/webm';if(chunks.length)setAudio(n,new Blob(chunks,{type:t}),extFor(t));else drawPadas()};
+  r.start();btn.classList.add('on');btn.textContent='■ Stop';
+}
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-go]');if(g){const [b,s,v]=g.dataset.go.split('|');go(b||null,s||null,v||null);return}
+  const rb=e.target.closest('[data-rec]');if(rb){toggleRec(+rb.dataset.rec,rb);return}
+  const pb=e.target.closest('[data-play]');if(pb){const p=Vv().audio[+pb.dataset.play];if(player)player.pause();player=new Audio(previews.get(p)||p);player.play().catch(()=>alert('Could not play this recording here.'))}
+});
+document.addEventListener('change',e=>{
+  const f=e.target.closest('[data-file]');if(f&&f.files[0]){const file=f.files[0],m=file.name.match(/\.(mp3|m4a|wav|webm|ogg|aac|mp4)$/i);setAudio(+f.dataset.file,file,m?m[1].toLowerCase().replace('mp4','m4a').replace('aac','m4a'):extFor(file.type))}
+});
+document.addEventListener('input',e=>{const w=e.target.closest('[data-w]');if(w){const v=Vv();v.words[+w.dataset.w]=w.value;touch()}});
+
+/* ---------- save ---------- */
+$('save').onclick=async()=>{
+  $('save').disabled=true;
+  try{
+    // keep arrays the right length
+    for(const b of CAT.books)for(const s of b.sections)for(const v of s.verses){if(v.sameAs){delete v.padas;delete v.audio;delete v.words;continue}v.audio=Array.from({length:v.padas},(_,i)=>v.audio[i]||'');v.words=Array.from({length:v.padas},(_,i)=>v.words[i]||'')}
+    const used=new Set(CAT.books.flatMap(b=>b.sections.flatMap(s=>s.verses.flatMap(v=>v.audio))));
+    const todo=[...pending.keys()].filter(p=>used.has(p));let i=0;
+    for(const path of todo){i++;msg(`Uploading recording ${i} of ${todo.length}…`);
+      await gh(path,{method:'PUT',body:{message:`Add recording ${path}`,content:await blob64(pending.get(path)),branch:cfg().branch}});pending.delete(path)}
+    msg('Saving the list…');
+    const cur=await gh('library/catalog.json');catSha=cur?cur.sha:null;
+    const r=await gh('library/catalog.json',{method:'PUT',body:{message:'Update shloka library',content:b64utf8(JSON.stringify(CAT,null,2)+'\n'),branch:cfg().branch,...(catSha?{sha:catSha}:{})}});
+    catSha=r.content.sha;pending.clear();dirty=false;status();drawIf();
+    msg('Saved. The kids\' page updates in a minute or two.');
+  }catch(e){msg('Save failed: '+e.message+'. Your changes are still here; try again.');$('save').disabled=false}
+};
+function drawIf(){if(Vv())drawPadas()}
+
+/* ---------- start: read-only view of the live list ---------- */
+fetch('library/catalog.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(c=>{if(c&&!connected){CAT=c;render()}}).catch(()=>{});
+if($('token').value)$('connect').click();else{$('connBox').open=true;render()}
+status();
+}
+</script>
+</body>
+</html>

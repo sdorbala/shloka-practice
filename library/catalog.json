@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "books": [
+    {
+      "id": "bhagavad-gita",
+      "name": "Bhagavad Gita",
+      "sectionLabel": "Chapter",
+      "verseLabel": "Shloka",
+      "sections": [
+        {
+          "id": "17",
+          "name": "17",
+          "verses": [
+            {
+              "id": "20",
+              "name": "20",
+              "padas": 4,
+              "words": ["", "", "", ""],
+              "audio": [
+                "library/bhagavad-gita/17/20/pada1.mp3",
+                "library/bhagavad-gita/17/20/pada2.mp3",
+                "library/bhagavad-gita/17/20/pada3.mp3",
+                "library/bhagavad-gita/17/20/pada4.mp3"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mahabharata",
+      "name": "Mahabharata",
+      "sectionLabel": "Parva",
+      "verseLabel": "Shloka",
+      "sections": [
+        {
+          "id": "bhishma",
+          "name": "Bhishma",
+          "verses": [
+            {
+              "id": "gita-17-20",
+              "name": "Gita 17.20",
+              "sameAs": "bhagavad-gita/17/20"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
