@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shloka repeat after me</title>
+<meta name="claude:search" content="A repeat-after-me practice page for memorizing a four-line verse. A parent adds one audio clip per line, then the page plays each line, the child repeats it aloud, and the parent taps Again or Got it to move on. Big play button, four progress dots and attempt counts, in warm marigold colours.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffb627,#24140a);--card:light-dark(#fff6e0,#3a2312);--ink:light-dark(#2a1708,#ffeccc);--soft:light-dark(#6b4a2a,#d9b98e);--acc:#d7261e;--ok:light-dark(#1f6b3a,#6fd492)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Baloo 2",system-ui,sans-serif;overflow-x:clip}
+h1{font-size:clamp(30px,7vw,46px);line-height:1.05;margin:0}
+button{font:inherit;font-weight:700;border:0;border-radius:14px;min-height:48px;padding:0 18px;cursor:pointer;color:inherit}
+button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+header p{margin:4px 0 0;color:var(--soft)}
+.tabs{display:flex;gap:8px;margin:18px 0}
+.tabs button{flex:1;background:transparent;border:2px solid var(--ink)}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<header>
+<h1>Repeat after me</h1>
+<p>Tap Start once. The page plays each pada, listens to him repeat it, and moves on when it sounds right.</p>
+</header>
+<div class="tabs">
+<button id="tPractice" aria-pressed="true">Practice</button>
+<button id="tSetup" aria-pressed="false">Add recordings</button>
+</div>
+
+<style>
+#practice{background:var(--card);border-radius:24px;padding:22px 18px;text-align:center}
+.dots{display:flex;justify-content:center;gap:12px;margin-bottom:14px}
+.dot{width:54px;height:54px;border-radius:50%;border:3px solid var(--ink);display:grid;place-items:center;font-weight:800;font-size:20px;background:transparent;padding:0;min-height:0}
+.dot.cur{background:var(--acc);border-color:var(--acc);color:#fff}
+.dot.done{background:var(--ink);color:var(--card)}
+#label{font-size:15px;color:var(--soft);margin:0}
+#words{font-size:clamp(22px,5.5vw,30px);font-weight:700;line-height:1.25;min-height:1.3em;margin:6px 0 14px}
+#play{width:min(220px,60vw);height:min(220px,60vw);border-radius:50%;background:var(--acc);color:#fff;font-size:22px;display:grid;place-items:center;margin:0 auto;box-shadow:0 10px 0 #8f1510;transition:transform .1s}
+#play:active{transform:translateY(6px);box-shadow:0 4px 0 #8f1510}
+#play svg{width:38%;height:38%}
+#tries{margin:16px 0 10px;font-size:16px}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.row button{flex:1 1 140px;font-size:19px}
+#again{background:transparent;border:3px solid var(--ink)}
+#got{background:var(--ok);color:#fff}
+:root[data-theme=dark] #got{color:#10240f}
+#note{color:var(--soft);font-size:15px;margin:14px 0 0}
+#turn{font-size:24px;font-weight:800;color:var(--acc);min-height:1.4em;margin:14px 0 0}
+#bar{height:10px;border-radius:5px;background:color-mix(in srgb,var(--soft) 30%,transparent);overflow:hidden;margin:6px auto 0;max-width:320px;visibility:hidden}
+#bar i{display:block;height:100%;width:0;background:var(--acc)}
+#cmp{background:transparent;border:3px solid var(--acc);margin:10px auto 0;display:block}
+#lvl{height:10px;border-radius:5px;background:color-mix(in srgb,var(--soft) 30%,transparent);overflow:hidden;margin:6px auto 0;max-width:320px;visibility:hidden}
+#lvl i{display:block;height:100%;width:0;background:var(--ok);transition:width .06s}
+#score{font-size:14px;color:var(--soft);margin:4px 0 0;min-height:1.3em}
+.manual{margin-top:10px}.manual button{min-height:40px;font-size:16px}
+#strict{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:14px;font-size:15px;color:var(--soft)}
+#strict select{font:inherit;font-size:16px;padding:6px 10px;border-radius:10px;border:2px solid var(--soft);background:var(--card);color:var(--ink)}
+#play.on{background:var(--ink);color:var(--card);box-shadow:0 10px 0 color-mix(in srgb,var(--ink) 60%,#000)}
+#play span{display:block;font-size:30px;font-weight:800}
+#finish{display:none}
+#finish h2{font-size:32px;margin:6px 0}
+#finish ul{list-style:none;padding:0;margin:10px 0 18px}
+#finish li{padding:4px 0}
+.alt{background:transparent;border:2px solid var(--ink)}
+</style>
+<section id="practice">
+<div id="run">
+<div class="dots" id="dots"></div>
+<p id="label">Pada 1 of 4</p>
+<p id="words"></p>
+<button id="play" aria-label="Start lesson"><span id="playTxt">Start</span></button>
+<p id="turn" aria-live="polite"></p>
+<div id="bar"><i></i></div>
+<div id="lvl"><i></i></div>
+<p id="score"></p>
+<button id="cmp" hidden>Compare: yours, then his</button>
+<p id="tries">Attempts: 0</p>
+<div class="row manual">
+<button id="again">Play again</button>
+<button id="got">Skip ahead ✓</button>
+</div>
+<p id="note"></p>
+<label id="strict">How close it must sound
+<select id="strictSel"><option value="0">Easy</option><option value="1" selected>Normal</option><option value="2">Strict</option></select></label>
+</div>
+<div id="finish">
+<h2>All 4 padas done</h2>
+<ul id="summary"></ul>
+<div class="row">
+<button id="whole" style="background:var(--acc);color:#fff">Play whole shloka</button>
+<button id="restart" class="alt">Start over</button>
+</div>
+</div>
+</section>
+
+<style>
+#setup{display:none}
+.slot{background:var(--card);border-radius:18px;padding:14px 16px;margin-bottom:12px}
+.slot h3{margin:0 0 6px;font-size:19px}
+.slot label.file{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:12px;border:2px dashed var(--ink);font-weight:700;cursor:pointer;text-align:center;padding:6px 10px}
+.slot input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.slot .st{font-size:14px;color:var(--soft);margin:6px 0}
+.slot .st.has{color:var(--ok);font-weight:700}
+.slot input[type=text]{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:2px solid var(--soft);background:transparent;color:inherit}
+.slot .test{background:transparent;border:2px solid var(--ink);min-height:40px;margin-top:8px}
+.tip{color:var(--soft);font-size:15px;margin:4px 0 14px}
+</style>
+<section id="setup">
+<p class="tip">Record each pada as a separate voice memo on your phone, then add it here. Built-in recordings for all four padas are already included. A recording you add here replaces the built-in one, and stays in this browser on this device.</p>
+<div id="slots"></div>
+</section>
+</main>
+
+<script>
+// Voice comparison: MFCC features + DTW. Works in browser and Node.
+const Cmp=(()=>{
+function fft(re,im){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]]}}
+for(let len=2;len<=n;len<<=1){const a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a);for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let k=0;k<len/2;k++){const p=i+k,q=p+len/2,tr=re[q]*cr-im[q]*ci,ti=re[q]*ci+im[q]*cr;re[q]=re[p]-tr;im[q]=im[p]-ti;re[p]+=tr;im[p]+=ti;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}}
+const mel=f=>2595*Math.log10(1+f/700),imel=m=>700*(10**(m/2595)-1);
+function features(x,sr){
+  const win=Math.round(sr*0.025),hop=Math.round(sr*0.010);let nfft=1;while(nfft<win)nfft<<=1;
+  const NM=26,NC=13,lo=mel(100),hi=mel(Math.min(7000,sr/2-100));
+  const pts=Array.from({length:NM+2},(_,i)=>Math.floor((nfft+1)*imel(lo+(hi-lo)*i/(NM+1))/sr));
+  const ham=Float32Array.from({length:win},(_,i)=>0.54-0.46*Math.cos(2*Math.PI*i/(win-1)));
+  const frames=[],energy=[];
+  for(let s=0;s+win<=x.length;s+=hop){
+    const re=new Float64Array(nfft),im=new Float64Array(nfft);let e=0;
+    for(let i=0;i<win;i++){const v=(x[s+i]-0.97*(s+i>0?x[s+i-1]:0))*ham[i];re[i]=v;e+=x[s+i]*x[s+i]}
+    fft(re,im);const pw=new Float64Array(nfft/2+1);for(let k=0;k<=nfft/2;k++)pw[k]=re[k]*re[k]+im[k]*im[k];
+    const fb=new Float64Array(NM);for(let m=1;m<=NM;m++){let acc=0;for(let k=pts[m-1];k<pts[m+1];k++){const w=k<pts[m]?(k-pts[m-1])/Math.max(1,pts[m]-pts[m-1]):(pts[m+1]-k)/Math.max(1,pts[m+1]-pts[m]);acc+=w*pw[k]}fb[m-1]=Math.log(acc+1e-10)}
+    const c=new Float64Array(NC-1);for(let i=1;i<NC;i++){let a=0;for(let m=0;m<NM;m++)a+=fb[m]*Math.cos(Math.PI*i*(m+0.5)/NM);c[i-1]=a}
+    frames.push(c);energy.push(e/win);
+  }
+  // trim silence (-30 dB from peak, smoothed)
+  const mx=Math.max(...energy,1e-12),th=mx*0.001;let a=0,b=energy.length-1;
+  while(a<b&&energy[a]<th)a++;while(b>a&&energy[b]<th)b--;
+  // keep only voiced-ish frames (drop internal silences)
+  const f=[];for(let i=a;i<=b;i++)if(energy[i]>=th)f.push(frames[i]);
+  const D=f.length?f[0].length:0,mu=new Float64Array(D),sd=new Float64Array(D);
+  for(const v of f)for(let d=0;d<D;d++)mu[d]+=v[d]/f.length;
+  for(const v of f)for(let d=0;d<D;d++)sd[d]+=(v[d]-mu[d])**2/f.length;
+  for(const v of f)for(let d=0;d<D;d++)v[d]=(v[d]-mu[d])/Math.sqrt(sd[d]+1e-8);
+  return {f,dur:(b-a+1)*hop/sr};
+}
+function dtw(A,B){
+  const n=A.length,m=B.length;if(!n||!m)return Infinity;
+  let prev=new Float64Array(m+1).fill(Infinity),cur=new Float64Array(m+1);prev[0]=0;
+  const band=Math.max(Math.abs(n-m),Math.round(Math.max(n,m)*0.35));
+  for(let i=1;i<=n;i++){cur.fill(Infinity);const c0=Math.round(i*m/n);
+    for(let j=Math.max(1,c0-band);j<=Math.min(m,c0+band);j++){let d=0;const a=A[i-1],b=B[j-1];for(let k=0;k<a.length;k++)d+=(a[k]-b[k])**2;d=Math.sqrt(d);
+      cur[j]=d+Math.min(prev[j],cur[j-1],prev[j-1])}
+    [prev,cur]=[cur,prev]}
+  return prev[m]/(n+m);
+}
+// distance between reference features and an attempt
+function compare(ref,att){const r=Math.min(ref.dur,att.dur)/Math.max(ref.dur,att.dur);return {dist:dtw(ref.f,att.f),ratio:r}}
+return {features,compare};
+})();
+</script>
+<script>
+{
+const N=4,$=i=>document.getElementById(i);
+const st={i:0,tries:[0,0,0,0],urls:[],names:[],builtin:[],words:['','','','']};
+let audio=null,lastDur=5,runTok=0,pauseTimer=null;
+
+try{const w=JSON.parse(localStorage.getItem('shloka-words')||'null');if(Array.isArray(w))st.words=w.slice(0,N).concat(['','','','']).slice(0,N)}catch(e){}
+
+let db=null;
+function openDB(){return new Promise(r=>{try{const q=indexedDB.open('shloka',1);q.onupgradeneeded=()=>q.result.createObjectStore('clips');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}})}
+function put(k,v){if(!db)return;try{db.transaction('clips','readwrite').objectStore('clips').put(v,k)}catch(e){}}
+function get(k){return new Promise(r=>{if(!db)return r(null);try{const q=db.transaction('clips').objectStore('clips').get(k);q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)}catch(e){r(null)}})}
+
+function setClip(n,blob,name){refF[n]=null;if(st.urls[n]&&!st.builtin[n])URL.revokeObjectURL(st.urls[n]);st.builtin[n]=false;st.urls[n]=URL.createObjectURL(blob);st.names[n]=name||'Recording'}
+
+function stop(){if(audio){audio.pause();audio=null}}
+function playUrl(u){stop();if(!u)return Promise.resolve(false);const a=audio=new Audio(u);return a.play().then(()=>new Promise(r=>{a.onended=()=>{lastDur=a.duration;r(true)};a.onpause=()=>{if(!a.ended)r(false)}})).catch(()=>false)}
+
+function drawDots(){
+$('dots').innerHTML=Array.from({length:N},(_,n)=>`<button class="dot ${n===st.i?'cur':n<st.i?'done':''}" data-n="${n}" aria-label="Go to pada ${n+1}">${n+1}</button>`).join('');
+}
+function draw(){
+const done=st.i>=N;
+$('run').style.display=done?'none':'';
+$('finish').style.display=done?'block':'none';
+if(done){
+$('summary').innerHTML=st.tries.map((t,n)=>`<li>Pada ${n+1}: ${t} ${t===1?'attempt':'attempts'}</li>`).join('');
+return;
+}
+drawDots();
+$('label').textContent=`Pada ${st.i+1} of ${N}`;
+$('words').textContent=st.words[st.i]||'';
+$('tries').textContent=`Attempts: ${st.tries[st.i]}`;
+const missing=st.urls.filter(Boolean).length<N;
+$('note').textContent=micMsg?'🎤 '+micMsg:!st.urls[st.i]?'No recording for this pada yet. Add it under "Add recordings".':missing?'Some padas still need a recording.':'Tap Start. The page listens after each pada and moves on when it sounds right.';
+}
+
+function drawSlots(){
+$('slots').innerHTML=Array.from({length:N},(_,n)=>`
+<div class="slot">
+<h3>Pada ${n+1}</h3>
+<label class="file"><input type="file" accept="audio/*" data-n="${n}" id="f${n}">${st.urls[n]?'Replace recording':'Choose recording'}</label>
+<p class="st ${st.urls[n]?'has':''}" id="s${n}"></p>
+<input type="text" id="w${n}" data-n="${n}" placeholder="Words of pada ${n+1} (optional)">
+${st.urls[n]?`<button class="test" data-test="${n}">Listen</button>`:''}
+</div>`).join('');
+for(let n=0;n<N;n++){$('s'+n).textContent=st.urls[n]?'✓ '+st.names[n]:'No recording yet';$('w'+n).value=st.words[n]}
+}
+
+function tab(p){
+$('tPractice').setAttribute('aria-pressed',p);$('tSetup').setAttribute('aria-pressed',!p);
+$('practice').style.display=p?'':'none';$('setup').style.display=p?'none':'block';
+cancel();setRun(false);if(p)draw();else drawSlots();
+}
+
+$('tPractice').onclick=()=>tab(true);
+$('tSetup').onclick=()=>tab(false);
+
+function bar(sec){const b=$('bar'),i=b.firstElementChild;i.style.transition='none';i.style.width='0';if(!sec){b.style.visibility='hidden';return}b.style.visibility='visible';i.offsetWidth;i.style.transition=`width ${sec}s linear`;i.style.width='100%'}
+const refF=[],LV=[{rel:1.0,abs:2.5},{rel:0.95,abs:2.35},{rel:0.88,abs:2.2}];
+let micMsg='',actx=null,mic=null,micNode=null,onBlock=null,running=false,lastTry=null,silentRuns=0;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function setTurn(t){$('turn').textContent=t}
+function lvl(v){const l=$('lvl');if(v==null){l.style.visibility='hidden';return}l.style.visibility='visible';l.firstElementChild.style.width=Math.min(100,v*900)+'%'}
+function setRun(on){running=on;$('play').classList.toggle('on',on);$('playTxt').textContent=on?'Stop':'Start';$('play').setAttribute('aria-label',on?'Stop lesson':'Start lesson')}
+function cancel(){runTok++;stop();clearTimeout(pauseTimer);onBlock=null;bar(0);lvl(null);setTurn('')}
+async function ensureAudio(){
+  if(!actx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;actx=new AC()}
+  if(actx.state==='suspended')try{await actx.resume()}catch(e){}
+  if(mic)return true;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){micMsg='This view doesn\'t offer the microphone to the page.';return false}
+  try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});micMsg=''}catch(e){mic=null;micMsg=(e&&e.name==='NotAllowedError')?'Microphone blocked here (permission denied or not allowed in this view).':'Microphone not available here ('+((e&&e.name)||'unknown')+').';return false}
+  const src=actx.createMediaStreamSource(mic);micNode=actx.createScriptProcessor(1024,1,1);
+  micNode.onaudioprocess=e=>{if(onBlock)onBlock(new Float32Array(e.inputBuffer.getChannelData(0)))};
+  const g=actx.createGain();g.gain.value=0;src.connect(micNode);micNode.connect(g);g.connect(actx.destination);
+  return true;
+}
+async function refFeat(n){
+  if(refF[n])return refF[n];
+  const buf=await (await fetch(st.urls[n])).arrayBuffer();
+  const ab=await new Promise((ok,no)=>actx.decodeAudioData(buf,ok,no));
+  return refF[n]=Object.assign(Cmp.features(ab.getChannelData(0),ab.sampleRate),{len:ab.duration});
+}
+// Wait for him to speak, record until he stops. Resolves Float32Array or null (nothing heard).
+function listen(tok,refDur){
+  return new Promise(res=>{
+    const sr=actx.sampleRate,bs=1024/sr,pre=[],got=[];let noise=[],th=0,started=false,run=0,quiet=0,spoke=0,t=0;
+    const finish=v=>{onBlock=null;lvl(null);bar(0);res(v)};
+    bar(refDur*1.5+8);
+    onBlock=x=>{
+      if(tok!==runTok)return finish(null);
+      let e=0;for(const v of x)e+=v*v;const rms=Math.sqrt(e/x.length);t+=bs;lvl(rms);
+      if(t<0.3){noise.push(rms);return}
+      if(!th){noise.sort((a,b)=>a-b);th=Math.max((noise[noise.length>>1]||0)*4,0.012)}
+      if(!started){pre.push(x);if(pre.length>15)pre.shift();run=rms>th?run+1:0;
+        if(run>=3){started=true;got.push(...pre)}else if(t>refDur*1.5+8)finish(null);return}
+      got.push(x);spoke+=bs;quiet=rms>th*0.7?0:quiet+bs;
+      const hang=spoke<refDur*0.5?1.8:1.1;
+      if(quiet>=hang||spoke>refDur*2.5+2){const out=new Float32Array(got.length*1024);got.forEach((b,i)=>out.set(b,i*1024));finish(out)}
+    };
+  });
+}
+function wav(x,sr){const b=new ArrayBuffer(44+x.length*2),v=new DataView(b),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+x.length*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,x.length*2,true);
+  for(let i=0;i<x.length;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,x[i]))*32767,true);return new Blob([b],{type:'audio/wav'})}
+function chime(ok){if(!actx)return;const t=actx.currentTime;(ok?[660,880]:[330]).forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;g.gain.setValueAtTime(0.0001,t+i*0.14);g.gain.exponentialRampToValueAtTime(0.25,t+i*0.14+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+i*0.14+0.3);o.connect(g);g.connect(actx.destination);o.start(t+i*0.14);o.stop(t+i*0.14+0.32)})}
+async function judge(n,x){
+  const sr=actx.sampleRate,att=Cmp.features(x,sr),L=LV[+$('strictSel').value];
+  const d=[];for(let k=0;k<N;k++){try{d[k]=Cmp.compare(await refFeat(k),att)}catch(e){d[k]=null}}
+  const me=d[n];if(!me||!att.f.length)return {ok:false,pct:0};
+  const others=d.filter((v,k)=>v&&k!==n).map(v=>v.dist),rel=others.length?me.dist/Math.min(...others):0;
+  const ok=me.ratio>=0.45&&me.dist<=L.abs&&rel<=L.rel;
+  const pct=Math.round(Math.max(0,Math.min(1,(2.6-me.dist)/1.1))*100);
+  return {ok,pct};
+}
+async function lesson(){
+  cancel();const tok=runTok;setRun(true);$('cmp').hidden=true;$('score').textContent='';
+  const hasMic=await ensureAudio();
+  if(tok!==runTok)return;
+  if(!hasMic)draw();
+  while(tok===runTok&&st.i<N){
+    const n=st.i;if(!st.urls[n]){tab(false);break}
+    setTurn('Listen…');const ok=await playUrl(st.urls[n]);if(tok!==runTok)return;if(!ok){setTurn('Tap Start to play');break}
+    const dur=isFinite(lastDur)?lastDur:5;
+    if(!hasMic){setTurn('Your turn, repeat!');bar(dur*1.4+1.5);await sleep((dur*1.4+1.5)*1000);if(tok!==runTok)return;bar(0);setTurn('No mic: tap Skip ahead if he got it, or Play again.');break}
+    await sleep(250);if(tok!==runTok)return;
+    setTurn('Your turn, repeat!');
+    const x=await listen(tok,dur);if(tok!==runTok)return;
+    if(!x){silentRuns++;if(silentRuns>=2){setTurn("I didn't hear him. Tap Start when he's ready.");silentRuns=0;break}
+      setTurn("I didn't hear him. Once more…");await sleep(900);continue}
+    silentRuns=0;setTurn('Checking…');
+    if(lastTry)URL.revokeObjectURL(lastTry.url);lastTry={n,url:URL.createObjectURL(wav(x,actx.sampleRate))};$('cmp').hidden=false;
+    const j=await judge(n,x);if(tok!==runTok)return;
+    st.tries[n]++;$('tries').textContent=`Attempts: ${st.tries[n]}`;
+    chime(j.ok);
+    if(j.ok){setTurn('Good! ✓');await sleep(1300);if(tok!==runTok)return;st.i++;$('cmp').hidden=true;$('score').textContent='';draw()}
+    else if(st.tries[n]%4===0){setTurn('Still tricky. Tap Start to keep going, or Skip ahead.');break}
+    else{setTurn("Let's say it again");await sleep(1100)}
+  }
+  if(tok===runTok){setRun(false);if(st.i>=N)draw()}
+}
+$('play').onclick=()=>{if(running){cancel();setRun(false);return}lesson()};
+$('again').onclick=()=>lesson();
+$('got').onclick=()=>{const was=running;cancel();setRun(false);if(st.i<N){st.tries[st.i]=Math.max(st.tries[st.i],1);st.i++}$('cmp').hidden=true;$('score').textContent='';draw();if(was&&st.i<N)setTimeout(lesson,500)};
+$('dots').onclick=e=>{const b=e.target.closest('[data-n]');if(!b)return;cancel();setRun(false);st.i=+b.dataset.n;$('cmp').hidden=true;$('score').textContent='';draw()};
+$('restart').onclick=()=>{cancel();setRun(false);st.i=0;st.tries=[0,0,0,0];$('cmp').hidden=true;draw()};
+$('cmp').onclick=async()=>{if(!lastTry)return;const was=running;cancel();setRun(false);const tok=runTok;setTurn('Original…');if(!await playUrl(st.urls[lastTry.n])||tok!==runTok)return;await sleep(500);if(tok!==runTok)return;setTurn('His try…');await playUrl(lastTry.url);if(tok===runTok)setTurn(was?'Tap Start to continue':'')};
+$('whole').onclick=async()=>{cancel();for(let n=0;n<N;n++){if(!st.urls[n])continue;const ok=await playUrl(st.urls[n]);if(!ok)break;await new Promise(r=>setTimeout(r,400))}};
+
+$('slots').addEventListener('change',e=>{
+const f=e.target;if(f.type!=='file'||!f.files[0])return;
+const n=+f.dataset.n,file=f.files[0];
+setClip(n,file,file.name);put('p'+n,{blob:file,name:file.name});drawSlots();
+});
+$('slots').addEventListener('input',e=>{
+const f=e.target;if(f.type!=='text')return;
+st.words[+f.dataset.n]=f.value;try{localStorage.setItem('shloka-words',JSON.stringify(st.words))}catch(x){}
+});
+$('slots').addEventListener('click',e=>{const b=e.target.closest('[data-test]');if(b)playUrl(st.urls[+b.dataset.test])});
+
+(async()=>{
+db=await openDB();
+for(let n=0;n<N;n++){const v=await get('p'+n);if(v&&v.blob)setClip(n,v.blob,v.name)}
+for(let n=0;n<N;n++){if(!st.urls[n]){st.urls[n]=`audio/pada${n+1}.mp3`;st.names[n]='Built-in recording';st.builtin[n]=true}}
+draw();
+})();
+draw();
+}
+</script>
+</body>
+</html>
