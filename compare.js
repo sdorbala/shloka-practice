@@ -71,7 +71,7 @@ function whole(refs,att){
 }
 // Vocal-tract-length normalisation: try several frequency warps of the attempt (children's voices sit higher)
 // and keep the one that best matches ANY pada, so the choice doesn't favour the expected pada.
-const WARPS=[0.9,1,1.1,1.2,1.3,1.4];
+const WARPS=[0.9,1,1.1,1.2,1.3,1.4,1.5,1.6];
 function bestPada(refs,x,sr){let best=null;for(const w of WARPS){const att=features(x,sr,w);const d=refs.map(r=>compare(r,att));const m=Math.min(...d.map(v=>v.dist));if(!best||m<best.m)best={m,w,att,d}}return best}
 function bestWhole(refs,x,sr){
   // pick the warp on the opening (about the first pada) to keep this fast, then align the whole recitation once

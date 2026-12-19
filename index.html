@@ -193,7 +193,8 @@ function draw(){
 }
 function bar(sec){const b=$('bar'),i=b.firstElementChild;i.style.transition='none';i.style.width='0';if(!sec){b.style.visibility='hidden';return}b.style.visibility='visible';i.offsetWidth;i.style.transition=`width ${sec}s linear`;i.style.width='100%'}
 // thresholds per level (Easy, Normal, Strict); tuned with voice warping on child-like versions of the recordings
-const refF=[],LV=[{rel:0.92,abs:2.0,ratio:0.45},{rel:0.85,abs:1.9,ratio:0.5},{rel:0.7,abs:1.5,ratio:0.6}];
+// Loosened 2026-12-19 after real kids found Normal too strict.
+const refF=[],LV=[{rel:0.97,abs:2.3,ratio:0.38},{rel:0.93,abs:2.15,ratio:0.42},{rel:0.85,abs:1.9,ratio:0.5}];
 let micMsg='',actx=null,mic=null,micNode=null,onBlock=null,running=false,lastTry=null,silentRuns=0,pauseTimer=null;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function setTurn(t){$('turn').textContent=t}
@@ -231,7 +232,7 @@ function listen(tok,refDur,whole){
       if(!started){pre.push(x);if(pre.length>15)pre.shift();run=rms>th?run+1:0;
         if(run>=3){started=true;got.push(...pre)}else if(t>(whole?12:refDur*1.5+8))finish(null);return}
       got.push(x);spoke+=bs;quiet=rms>th*0.7?0:quiet+bs;
-      const hang=whole?(spoke<refDur*0.95?3.0:2.0):(spoke<refDur*0.5?1.8:1.1);
+      const hang=whole?(spoke<refDur*0.95?3.0:2.0):(spoke<refDur*0.5?2.2:1.4);
       if(forceEnd||quiet>=hang||spoke>(whole?refDur*2+4:refDur*2.5+2)){const out=new Float32Array(got.length*1024);got.forEach((b,i)=>out.set(b,i*1024));finish(out)}
     };
   });
@@ -331,6 +332,8 @@ $('chPractice').onclick=()=>{cancel();setCh(false);st.i=Math.max(0,chWeak);draw(
 $('chHear').onclick=async()=>{cancel();setCh(false);const tok=runTok;for(let n=0;n<N;n++){const ok=await playUrl(url(n));if(!ok||tok!==runTok)break;await sleep(400)}};
 $('chCmp').onclick=()=>{cancel();setCh(false);if(chTry)playUrl(chTry)};
 
+try{const sv=localStorage.getItem('sh-strict');if(sv!=null)$('strictSel').value=sv}catch(e){}
+$('strictSel').onchange=e=>{try{localStorage.setItem('sh-strict',e.target.value)}catch(x){}};
 fetch('library/catalog.json',{cache:'no-cache'}).then(r=>r.json()).then(c=>{CAT=c;route()}).catch(()=>{$('pickNote').textContent="Couldn't load the shloka list."});
 }
 </script>
