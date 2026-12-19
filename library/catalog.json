@@ -52,6 +52,29 @@
               ]
             }
           ]
+        },
+        {
+          "id": "18",
+          "name": "18",
+          "verses": [
+            {
+              "id": "78",
+              "name": "78",
+              "padas": 4,
+              "words": [
+                "",
+                "",
+                "",
+                ""
+              ],
+              "audio": [
+                "library/bhagavad-gita/18/78/pada1.mp3",
+                "library/bhagavad-gita/18/78/pada2.mp3",
+                "library/bhagavad-gita/18/78/pada3.mp3",
+                "library/bhagavad-gita/18/78/pada4.mp3"
+              ]
+            }
+          ]
         }
       ]
     },
